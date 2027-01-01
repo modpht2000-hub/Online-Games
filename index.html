@@ -2938,16 +2938,27 @@
         this.controls.update();
       }
 
-      updateCameraPosition() {
-        if (!this.camera || !this.state) return;
-        const s = this.state.sideLen;
-        this.camera.position.set(0, s * 1.18, s * 1.05);
-        this.camera.lookAt(0, 0, 0);
-        if (this.controls) {
-          this.controls.target.set(0, 0, 0);
-          this.controls.update();
-        }
-      }
+updateCameraPosition() {
+  if (!this.camera || !this.state) return;
+  const s = this.state.sideLen;
+  const ox = this.camOffset ? this.camOffset.x : 0;
+  const oz = this.camOffset ? this.camOffset.z : 0;
+
+  this.camera.position.set(ox, s * 1.18, s * 1.05 + oz);
+  this.camera.lookAt(ox, 0, oz);
+
+  if (this.controls) {
+    this.controls.enablePan = true;
+    this.controls.enableZoom = true;
+    this.controls.screenSpacePanning = true;
+    this.controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN
+    };
+    this.controls.target.set(ox, 0, oz);
+    this.controls.update();
+  }
+}
 
       createPlayerCharacter3D(playerInfo) {
         const group = new THREE.Group();
@@ -3049,7 +3060,25 @@
         this.scene.background = new THREE.Color(0x070d19);
         this.scene.fog = new THREE.FogExp2(0x070d19, 0.009);
 
-        this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 350);
+this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 350);
+
+// === THÊM ĐOẠN NÀY ===
+this.camOffset = { x: 0, z: 0 };
+window.addEventListener('keydown', (e) => {
+  if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  const speed = 1.5;
+  let moved = false;
+  switch (e.key.toLowerCase()) {
+    case 'w': case 'arrowup':    this.camOffset.z -= speed; moved = true; break;
+    case 's': case 'arrowdown':  this.camOffset.z += speed; moved = true; break;
+    case 'a': case 'arrowleft':  this.camOffset.x -= speed; moved = true; break;
+    case 'd': case 'arrowright': this.camOffset.x += speed; moved = true; break;
+  }
+  if (moved) this.updateCameraPosition();
+});
+// =====================
+
+this.updateCameraPosition();
         this.updateCameraPosition();
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
