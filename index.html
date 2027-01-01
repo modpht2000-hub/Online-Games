@@ -750,7 +750,7 @@
       getDatabase, ref, set, get, update, remove, onValue, off, onDisconnect, serverTimestamp
     } = await import(fbBase + "firebase-database.js");
     // =========================================================================
-    // GAME 1: CỜ MẶT TRỜI (SUN CHESS)
+    // GAME 1: CỜ MẶT TRỜI (SUN CHESS - 7x7 - 14 QUÂN/BÊN THEO SỐ CHẤM 1..4)
     // =========================================================================
     class SunChessGame {
       constructor({ db, roomId, deviceId, playerName, container, onExitToLobby }) {
@@ -761,7 +761,7 @@
         this.container = container;
         this.onExitToLobby = onExitToLobby;
 
-        this.stateRef = ref(this.db, `rooms/${this.roomId}/gameState`);
+        this.stateRef = ref(this.db, "rooms/" + this.roomId + "/gameState");
         this.state = null;
         this.selectedCell = null;
         this.validTargets = [];
@@ -774,11 +774,16 @@
         const p1 = sortedPlayers[0];
         const p2 = sortedPlayers[1];
 
-        const board = Array.from({ length: 7 }, () => Array(7).fill(""));
-        board[0] = ["", "P2", "P2", "S2", "P2", "P2", ""];
-        board[1] = ["", "", "P2", "", "P2", "", ""];
-        board[5] = ["", "", "P1", "", "P1", "", ""];
-        board[6] = ["", "P1", "P1", "S1", "P1", "P1", ""];
+        // Bàn cờ 7x7: mỗi bên 14 quân (S = Mặt Trời, 1..4 = số chấm đại diện số bước đi tối đa)
+        const board = [
+          ["4_2", "3_2", "2_2", "S_2", "2_2", "3_2", "4_2"],
+          ["1_2", "2_2", "3_2", "4_2", "3_2", "2_2", "1_2"],
+          ["",    "",    "",    "",    "",    "",    ""],
+          ["",    "",    "",    "",    "",    "",    ""],
+          ["",    "",    "",    "",    "",    "",    ""],
+          ["1_1", "2_1", "3_1", "4_1", "3_1", "2_1", "1_1"],
+          ["4_1", "3_1", "2_1", "S_1", "2_1", "3_1", "4_1"]
+        ];
 
         return {
           board,
@@ -793,29 +798,29 @@
       }
 
       mount() {
-        this.container.innerHTML = `
-          <div class="arena-hud">
-            <div class="player-box" id="hudP1">
-              <div class="p-name" id="nameP1">Người chơi 1</div>
-              <div class="p-timer" id="timerP1">10:00</div>
-            </div>
-
-            <button class="surrender-btn" id="sunSurrenderBtn" title="Xin đầu hàng">🏳️</button>
-
-            <div class="player-box right" id="hudP2">
-              <div class="p-name" id="nameP2">Người chơi 2</div>
-              <div class="p-timer" id="timerP2">10:00</div>
-            </div>
-          </div>
-
-          <div class="sun-board-wrap">
-            <div id="sunTurnBanner" style="font-weight: 700; color: var(--accent);">Đang tải bàn cờ...</div>
-            <div class="sun-board" id="sunBoardGrid"></div>
-            <div class="row" style="margin-top: 8px;">
-              <button id="sunBackLobbyBtn" class="btn-secondary hidden">⬅️ Quay lại Sảnh chính</button>
-            </div>
-          </div>
-        `;
+        this.container.innerHTML = [
+          '<div class="arena-hud">',
+          '  <div class="player-box" id="hudP1">',
+          '    <div class="p-name" id="nameP1">Người chơi 1</div>',
+          '    <div class="p-timer" id="timerP1">10:00</div>',
+          '  </div>',
+          '  <button class="surrender-btn" id="sunSurrenderBtn" title="Xin đầu hàng">🏳️</button>',
+          '  <div class="player-box right" id="hudP2">',
+          '    <div class="p-name" id="nameP2">Người chơi 2</div>',
+          '    <div class="p-timer" id="timerP2">10:00</div>',
+          '  </div>',
+          '</div>',
+          '<div class="sun-board-wrap">',
+          '  <div id="sunTurnBanner" style="font-weight: 700; color: var(--accent); text-align: center;">Đang tải bàn cờ...</div>',
+          '  <div class="sun-board" id="sunBoardGrid"></div>',
+          '  <div style="font-size: 0.82rem; color: var(--muted); text-align: center;">',
+          '    💡 Luật chơi: Số chấm (1–4) là số bước tối đa đi thẳng ngang/dọc • Mặt Trời đi 1 ô 8 hướng • Ăn Mặt Trời địch hoặc đưa Mặt Trời vào ô vàng giữa bàn để thắng.',
+          '  </div>',
+          '  <div class="row" style="margin-top: 8px;">',
+          '    <button id="sunBackLobbyBtn" class="btn-secondary hidden">⬅️ Quay lại Sảnh chính</button>',
+          '  </div>',
+          '</div>'
+        ].join("\n");
 
         this.boardEl = this.container.querySelector("#sunBoardGrid");
         this.hudP1 = this.container.querySelector("#hudP1");
@@ -859,7 +864,7 @@
         const s = Math.max(0, Math.floor(sec));
         const m = Math.floor(s / 60);
         const r = s % 60;
-        return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+        return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
       }
 
       getLiveTimes() {
@@ -887,14 +892,14 @@
             "p1/timeLeft": 0,
             status: "finished",
             winner: "p2",
-            reason: `${this.state.p1.name} đã hết thời gian!`
+            reason: this.state.p1.name + " đã hết thời gian!"
           });
         } else if (this.state.turn === "p2" && live.p2 <= 0) {
           await update(this.stateRef, {
             "p2/timeLeft": 0,
             status: "finished",
             winner: "p1",
-            reason: `${this.state.p2.name} đã hết thời gian!`
+            reason: this.state.p2.name + " đã hết thời gian!"
           });
         }
       }
@@ -909,42 +914,62 @@
         await update(this.stateRef, {
           status: "finished",
           winner,
-          reason: `${loserName} đã kéo cờ trắng xin đầu hàng!`
+          reason: loserName + " đã kéo cờ trắng xin đầu hàng!"
         });
+      }
+
+      parsePiece(code) {
+        if (!code) return null;
+        const parts = code.split("_");
+        if (parts.length === 2) {
+          return {
+            kind: parts[0], // "S" hoặc "1".."4"
+            side: parts[1] === "1" ? "p1" : "p2",
+            suffix: parts[1]
+          };
+        }
+        // Tương thích ngược nếu có mã cũ
+        const suffix = code.endsWith("1") ? "1" : "2";
+        return {
+          kind: code.startsWith("S") ? "S" : "2",
+          side: suffix === "1" ? "p1" : "p2",
+          suffix
+        };
       }
 
       getValidMoves(r, c) {
         const board = this.state.board;
-        const piece = board[r][c];
-        if (!piece) return [];
+        const info = this.parsePiece(board[r][c]);
+        if (!info) return [];
 
-        const side = piece.endsWith("1") ? "p1" : "p2";
-        const isSun = piece.startsWith("S");
         const moves = [];
 
-        if (isSun) {
+        if (info.kind === "S") {
+          // Mặt Trời đi 1 bước theo 8 hướng xung quanh
           const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
           for (const [dr, dc] of dirs) {
             const nr = r + dr, nc = c + dc;
             if (nr < 0 || nr >= 7 || nc < 0 || nc >= 7) continue;
-            const target = board[nr][nc];
-            if (!target) {
+            const targetInfo = this.parsePiece(board[nr][nc]);
+            if (!targetInfo) {
               moves.push({ r: nr, c: nc, capture: false });
-            } else if (!target.endsWith(side === "p1" ? "1" : "2")) {
+            } else if (targetInfo.side !== info.side) {
               moves.push({ r: nr, c: nc, capture: true });
             }
           }
         } else {
+          // Quân 1, 2, 3, 4 chấm: đi thẳng ngang/dọc từ 1 đến tối đa N bước bằng số chấm
+          const maxSteps = Math.max(1, Math.min(4, Number(info.kind) || 1));
           const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
           for (const [dr, dc] of dirs) {
-            for (let step = 1; step <= 2; step++) {
+            for (let step = 1; step <= maxSteps; step++) {
               const nr = r + dr * step, nc = c + dc * step;
               if (nr < 0 || nr >= 7 || nc < 0 || nc >= 7) break;
-              const target = board[nr][nc];
-              if (!target) {
+              const targetInfo = this.parsePiece(board[nr][nc]);
+              if (!targetInfo) {
                 moves.push({ r: nr, c: nc, capture: false });
               } else {
-                if (!target.endsWith(side === "p1" ? "1" : "2")) {
+                if (targetInfo.side !== info.side) {
                   moves.push({ r: nr, c: nc, capture: true });
                 }
                 break;
@@ -960,9 +985,7 @@
         const mySide = this.getMySide();
         if (!mySide || this.state.turn !== mySide) return;
 
-        const board = this.state.board;
-        const clickedPiece = board[r][c];
-        const mySuffix = mySide === "p1" ? "1" : "2";
+        const info = this.parsePiece(this.state.board[r][c]);
 
         if (this.selectedCell) {
           const targetMove = this.validTargets.find(m => m.r === r && m.c === c);
@@ -972,7 +995,7 @@
           }
         }
 
-        if (clickedPiece && clickedPiece.endsWith(mySuffix)) {
+        if (info && info.side === mySide) {
           this.selectedCell = { r, c };
           this.validTargets = this.getValidMoves(r, c);
           window.SoundFX.select();
@@ -986,10 +1009,10 @@
 
       async executeMove(fromR, fromC, toR, toC, isCapture) {
         const newBoard = this.state.board.map(row => [...row]);
-        const movingPiece = newBoard[fromR][fromC];
-        const capturedPiece = newBoard[toR][toC];
+        const movingCode = newBoard[fromR][fromC];
+        const capturedCode = newBoard[toR][toC];
 
-        newBoard[toR][toC] = movingPiece;
+        newBoard[toR][toC] = movingCode;
         newBoard[fromR][fromC] = "";
 
         const live = this.getLiveTimes();
@@ -1001,25 +1024,25 @@
         let reason = "";
 
         const flatPieces = newBoard.flat().filter(Boolean);
-        const hasS1 = flatPieces.includes("S1");
-        const hasS2 = flatPieces.includes("S2");
+        const hasS1 = flatPieces.includes("S_1");
+        const hasS2 = flatPieces.includes("S_2");
 
         if (!hasS2) {
           status = "finished";
           winner = "p1";
-          reason = `${this.state.p1.name} đã hạ gục Mặt Trời đối phương!`;
+          reason = this.state.p1.name + " đã hạ gục Mặt Trời đối phương!";
         } else if (!hasS1) {
           status = "finished";
           winner = "p2";
-          reason = `${this.state.p2.name} đã hạ gục Mặt Trời đối phương!`;
-        } else if (movingPiece === "S1" && toR === 3 && toC === 3) {
+          reason = this.state.p2.name + " đã hạ gục Mặt Trời đối phương!";
+        } else if (movingCode === "S_1" && toR === 3 && toC === 3) {
           status = "finished";
           winner = "p1";
-          reason = `${this.state.p1.name} đã đưa Mặt Trời chiếm Ngai Vàng trung tâm!`;
-        } else if (movingPiece === "S2" && toR === 3 && toC === 3) {
+          reason = this.state.p1.name + " đã đưa Mặt Trời chiếm Ngai Vàng trung tâm!";
+        } else if (movingCode === "S_2" && toR === 3 && toC === 3) {
           status = "finished";
           winner = "p2";
-          reason = `${this.state.p2.name} đã đưa Mặt Trời chiếm Ngai Vàng trung tâm!`;
+          reason = this.state.p2.name + " đã đưa Mặt Trời chiếm Ngai Vàng trung tâm!";
         } else if (flatPieces.length === 2 && hasS1 && hasS2) {
           status = "finished";
           winner = "draw";
@@ -1029,7 +1052,7 @@
         this.selectedCell = null;
         this.validTargets = [];
 
-        if (isCapture || capturedPiece) window.SoundFX.capture();
+        if (isCapture || capturedCode) window.SoundFX.capture();
         else window.SoundFX.move();
 
         await update(this.stateRef, {
@@ -1044,12 +1067,68 @@
         });
       }
 
+      buildPieceVisual(info) {
+        const piece = document.createElement("div");
+        const isP1 = info.side === "p1";
+        const isSun = info.kind === "S";
+
+        piece.style.cssText = [
+          "width: 80%;",
+          "height: 80%;",
+          "border-radius: 50%;",
+          "display: flex;",
+          "align-items: center;",
+          "justify-content: center;",
+          "position: relative;",
+          "box-shadow: 0 4px 8px rgba(0,0,0,0.5), inset 0 2px 3px rgba(255,255,255,0.28);",
+          "z-index: 1;",
+          isP1
+            ? "background: radial-gradient(circle at 30% 30%, #334155, #090d16); border: 2px solid #94a3b8; color: #ffffff;"
+            : "background: radial-gradient(circle at 30% 30%, #ef4444, #991b1b); border: 2px solid #fca5a5; color: #ffffff;"
+        ].join(" ");
+
+        if (isSun) {
+          piece.style.boxShadow = "0 0 14px #f59e0b, inset 0 2px 4px rgba(255,255,255,0.4)";
+          piece.style.borderColor = "#facc15";
+          piece.innerHTML = '<span style="font-size: 1.45rem; line-height: 1; color: #ffffff; text-shadow: 0 0 6px #fef08a;">✹</span>';
+          return piece;
+        }
+
+        // Vẽ đúng 1, 2, 3 hoặc 4 chấm trắng sắc nét trên mặt quân cờ
+        const dotCount = Number(info.kind) || 1;
+        const dotLayouts = {
+          1: [[50, 50]],
+          2: [[50, 32], [50, 68]],
+          3: [[50, 28], [32, 66], [68, 66]],
+          4: [[34, 34], [66, 34], [34, 66], [66, 66]]
+        };
+
+        const coords = dotLayouts[dotCount] || dotLayouts[1];
+        coords.forEach(([px, py]) => {
+          const dot = document.createElement("span");
+          dot.style.cssText = [
+            "position: absolute;",
+            "width: 19%;",
+            "height: 19%;",
+            "border-radius: 50%;",
+            "background: #ffffff;",
+            "box-shadow: 0 1px 2px rgba(0,0,0,0.6);",
+            "left: " + px + "%;",
+            "top: " + py + "%;",
+            "transform: translate(-50%, -50%);"
+          ].join(" ");
+          piece.appendChild(dot);
+        });
+
+        return piece;
+      }
+
       render() {
         if (!this.state) return;
         const mySide = this.getMySide();
 
-        this.nameP1.textContent = `⚪ ${this.state.p1.name}${mySide === "p1" ? " (Bạn)" : ""}`;
-        this.nameP2.textContent = `⚫ ${this.state.p2.name}${mySide === "p2" ? " (Bạn)" : ""}`;
+        this.nameP1.textContent = "⚫ " + this.state.p1.name + (mySide === "p1" ? " (Bạn)" : "");
+        this.nameP2.textContent = "🔴 " + this.state.p2.name + (mySide === "p2" ? " (Bạn)" : "");
 
         const live = this.getLiveTimes();
         this.timerP1.textContent = this.formatTime(live.p1);
@@ -1063,18 +1142,18 @@
           this.backLobbyBtn.classList.add("hidden");
           const turnName = this.state.turn === "p1" ? this.state.p1.name : this.state.p2.name;
           this.turnBanner.textContent = this.state.turn === mySide
-            ? "👉 Đến lượt của BẠN! Hãy chọn quân cờ để di chuyển."
-            : `⏳ Đang chờ lượt của ${turnName}...`;
+            ? "👉 Đến lượt của BẠN! Chọn quân cờ (1–4 chấm hoặc Mặt Trời) để di chuyển."
+            : "⏳ Đang chờ lượt của " + turnName + "...";
           this.turnBanner.style.color = this.state.turn === mySide ? "var(--success)" : "var(--warning)";
         } else {
           this.surrenderBtn.disabled = true;
           this.backLobbyBtn.classList.remove("hidden");
           if (this.state.winner === "draw") {
-            this.turnBanner.textContent = `🤝 KẾT QUẢ HÒA: ${this.state.reason}`;
+            this.turnBanner.textContent = "🤝 KẾT QUẢ HÒA: " + this.state.reason;
             this.turnBanner.style.color = "var(--warning)";
           } else {
             const winName = this.state.winner === "p1" ? this.state.p1.name : this.state.p2.name;
-            this.turnBanner.textContent = `🏆 CHIẾN THẮNG: ${winName} — ${this.state.reason}`;
+            this.turnBanner.textContent = "🏆 CHIẾN THẮNG: " + winName + " — " + this.state.reason;
             this.turnBanner.style.color = "var(--success)";
           }
 
@@ -1100,7 +1179,7 @@
 
             const cell = document.createElement("div");
             const isDark = (r + c) % 2 === 1;
-            cell.className = `sun-cell ${isDark ? "dark" : "light"}`;
+            cell.className = "sun-cell " + (isDark ? "dark" : "light");
             if (r === 3 && c === 3) cell.classList.add("center-throne");
 
             if (this.selectedCell && this.selectedCell.r === r && this.selectedCell.c === c) {
@@ -1113,14 +1192,9 @@
               if (moveHint.capture) cell.classList.add("valid-capture");
             }
 
-            const code = this.state.board[r][c];
-            if (code) {
-              const piece = document.createElement("div");
-              const sideClass = code.endsWith("1") ? "p1" : "p2";
-              const isSun = code.startsWith("S");
-              piece.className = `piece ${sideClass} ${isSun ? "sun-king" : ""}`;
-              piece.textContent = isSun ? "☀️" : "●";
-              cell.appendChild(piece);
+            const info = this.parsePiece(this.state.board[r][c]);
+            if (info) {
+              cell.appendChild(this.buildPieceVisual(info));
             }
 
             cell.addEventListener("click", () => this.handleCellClick(r, c));
