@@ -2911,10 +2911,26 @@
         this.controls = new OrbitControls(this.camera, dom);
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.08;
+
         this.controls.enableZoom = true;
         this.controls.zoomSpeed = 1.2;
         this.controls.enableRotate = true;
+        this.controls.rotateSpeed = 0.85;
         this.controls.enablePan = true;
+        this.controls.panSpeed = 1.1;
+        this.controls.screenSpacePanning = false;
+
+        this.controls.mouseButtons = {
+          LEFT: THREE.MOUSE.ROTATE,
+          MIDDLE: THREE.MOUSE.DOLLY,
+          RIGHT: THREE.MOUSE.PAN
+        };
+
+        this.controls.touches = {
+          ONE: THREE.TOUCH.ROTATE,
+          TWO: THREE.TOUCH.DOLLY_PAN
+        };
+
         this.controls.minDistance = this.state.sideLen * 0.45;
         this.controls.maxDistance = this.state.sideLen * 3.2;
         this.controls.maxPolarAngle = Math.PI * 0.48;
