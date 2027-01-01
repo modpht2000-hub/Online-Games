@@ -943,10 +943,10 @@
         if (!info) return [];
 
         const moves = [];
+        const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
 
         if (info.kind === "S") {
-          // Mặt Trời đi 1 bước theo 8 hướng xung quanh
-          const dirs = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+          // Mặt Trời: đi đúng 1 bước theo 8 hướng (ngang, dọc, chéo)
           for (const [dr, dc] of dirs) {
             const nr = r + dr, nc = c + dc;
             if (nr < 0 || nr >= 7 || nc < 0 || nc >= 7) continue;
@@ -958,21 +958,30 @@
             }
           }
         } else {
-          // Quân 1, 2, 3, 4 chấm: đi thẳng ngang/dọc từ 1 đến tối đa N bước bằng số chấm
-          const maxSteps = Math.max(1, Math.min(4, Number(info.kind) || 1));
-          const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+          // Quân 1..4 chấm: đi thẳng theo 8 hướng (ngang, dọc, chéo) và BẮT BUỘC đi đủ đúng N bước
+          const exactSteps = Math.max(1, Math.min(4, Number(info.kind) || 1));
           for (const [dr, dc] of dirs) {
-            for (let step = 1; step <= maxSteps; step++) {
+            let blocked = false;
+            for (let step = 1; step <= exactSteps; step++) {
               const nr = r + dr * step, nc = c + dc * step;
-              if (nr < 0 || nr >= 7 || nc < 0 || nc >= 7) break;
+              if (nr < 0 || nr >= 7 || nc < 0 || nc >= 7) {
+                blocked = true;
+                break;
+              }
               const targetInfo = this.parsePiece(board[nr][nc]);
-              if (!targetInfo) {
-                moves.push({ r: nr, c: nc, capture: false });
-              } else {
-                if (targetInfo.side !== info.side) {
+              if (step < exactSteps) {
+                // Các ô trung gian trên đường đi phải trống
+                if (targetInfo) {
+                  blocked = true;
+                  break;
+                }
+              } else if (!blocked) {
+                // Ô đích ở đúng bước thứ N
+                if (!targetInfo) {
+                  moves.push({ r: nr, c: nc, capture: false });
+                } else if (targetInfo.side !== info.side) {
                   moves.push({ r: nr, c: nc, capture: true });
                 }
-                break;
               }
             }
           }
