@@ -2573,21 +2573,21 @@
 
     window.GameModules["checkers"] = InternationalCheckersGame;
     // =========================================================================
-    // GAME 4: CỜ TỶ PHÚ 3D (MONOPOLY 3D - THREE.JS)
+    // GAME 4: CỜ TỶ PHÚ 3D (NHÂN VẬT THEO MÀU, ZOOM, BỐC THĂM & THẺ MUA/NÂNG LV)
     // =========================================================================
     const PLAYER_COLORS = [
-      { name: "Đỏ", hex: "#ef4444", num: 0xef4444 },
-      { name: "Xanh dương", hex: "#38bdf8", num: 0x38bdf8 },
-      { name: "Xanh lá", hex: "#22c55e", num: 0x22c55e },
-      { name: "Vàng", hex: "#facc15", num: 0xfacc15 },
-      { name: "Tím", hex: "#a855f7", num: 0xa855f7 },
-      { name: "Cam", hex: "#f97316", num: 0xf97316 },
-      { name: "Hồng", hex: "#ec4899", num: 0xec4899 },
-      { name: "Ngọc", hex: "#14b8a6", num: 0x14b8a6 },
-      { name: "Chàm", hex: "#6366f1", num: 0x6366f1 },
-      { name: "Vàng chanh", hex: "#84cc16", num: 0x84cc16 },
-      { name: "Nâu hổ phách", hex: "#d97706", num: 0xd97706 },
-      { name: "Bạc", hex: "#e2e8f0", num: 0xe2e8f0 }
+      { name: "Đỏ", hex: "#ef4444", num: 0xef4444, hat: "crown" },
+      { name: "Xanh dương", hex: "#38bdf8", num: 0x38bdf8, hat: "cap" },
+      { name: "Xanh lá", hex: "#22c55e", num: 0x22c55e, hat: "ears" },
+      { name: "Vàng", hex: "#facc15", num: 0xfacc15, hat: "tophat" },
+      { name: "Tím", hex: "#a855f7", num: 0xa855f7, hat: "wizard" },
+      { name: "Cam", hex: "#f97316", num: 0xf97316, hat: "antenna" },
+      { name: "Hồng", hex: "#ec4899", num: 0xec4899, hat: "crown" },
+      { name: "Ngọc", hex: "#14b8a6", num: 0x14b8a6, hat: "cap" },
+      { name: "Chàm", hex: "#6366f1", num: 0x6366f1, hat: "wizard" },
+      { name: "Vàng chanh", hex: "#84cc16", num: 0x84cc16, hat: "ears" },
+      { name: "Nâu hổ phách", hex: "#d97706", num: 0xd97706, hat: "tophat" },
+      { name: "Bạc", hex: "#e2e8f0", num: 0xe2e8f0, hat: "antenna" }
     ];
 
     const CITIES = [
@@ -2644,13 +2644,13 @@
       { name: "Tháp Đôi Petronas", model: "twin" }
     ];
 
-    const CHANCE_CARDS = [
-      { text: "Trúng thưởng đầu tư công nghệ! Nhận +$250.", money: 250 },
-      { text: "Hoàn thuế du lịch quốc tế! Nhận +$150.", money: 150 },
-      { text: "Cổ tức bất động sản tăng mạnh! Nhận +$200.", money: 200 },
-      { text: "Phí bảo trì hạ tầng đô thị. Trả -$150.", money: -150 },
-      { text: "Đóng phạt vi phạm giao thông. Trả -$100.", money: -100 },
-      { text: "Tài trợ lễ hội văn hóa thành phố. Trả -$180.", money: -180 }
+    const LUCKY_CARDS = [
+      { icon: "💰", title: "TRÚNG ĐỘC ĐẮC", text: "Nhận thưởng đầu tư +300$!", type: "money", val: 300 },
+      { icon: "✈️", title: "CHUYẾN BAY VIP", text: "Bay thẳng về XUẤT PHÁT và nhận +200$!", type: "goto_go", val: 200 },
+      { icon: "🏗️", title: "ĐÔ THỊ THẦN TỐC", text: "Nâng cấp miễn phí +1 tầng cho 1 thành phố của bạn!", type: "free_upgrade", val: 1 },
+      { icon: "🎁", title: "QUỸ PHÚC LỢI", text: "Thu mỗi người chơi còn lại 80$!", type: "collect_all", val: 80 },
+      { icon: "💸", title: "THUẾ ĐẶC BIỆT", text: "Phí kiểm toán bất động sản -180$!", type: "money", val: -180 },
+      { icon: "🚨", title: "LỆNH TRUY NÃ", text: "Bị đưa thẳng vào TÙ 2 lượt!", type: "goto_jail", val: 0 }
     ];
 
     class Monopoly3DGame {
@@ -2662,7 +2662,7 @@
         this.container = container;
         this.onExitToLobby = onExitToLobby;
 
-        this.stateRef = ref(this.db, `rooms/${this.roomId}/gameState`);
+        this.stateRef = ref(this.db, "rooms/" + this.roomId + "/gameState");
         this.state = null;
         this.timerInterval = null;
         this.hasPlayedEndSound = false;
@@ -2676,7 +2676,15 @@
         this.tileVisuals = {};
         this.diceMeshes = [];
         this.diceAnim = null;
-        this.camAngle = 0;
+
+        this.camZoom = 1.0;
+        this.camYaw = 0;
+        this.camPitch = 0.82;
+        this.isDragging = false;
+        this.lastPointerX = 0;
+        this.lastPointerY = 0;
+        this.pinchStartDist = 0;
+        this.pinchStartZoom = 1.0;
       }
 
       static buildBoardTiles(sideLen) {
@@ -2691,7 +2699,7 @@
 
         for (let i = 0; i < totalTiles; i++) {
           if (i === 0) {
-            tiles.push({ idx: i, type: "go", name: "XUẤT PHÁT (+$200)", color: "#22c55e" });
+            tiles.push({ idx: i, type: "go", name: "XUẤT PHÁT (+200$)", color: "#22c55e" });
             continue;
           }
           if (i === cornerJail) {
@@ -2723,20 +2731,9 @@
               color: "#f59e0b"
             });
           } else if (i % 7 === 5) {
-            tiles.push({
-              idx: i,
-              type: "chance",
-              name: "CƠ HỘI",
-              color: "#a855f7"
-            });
+            tiles.push({ idx: i, type: "chance", name: "BỐC THĂM MAY MẮN", color: "#a855f7" });
           } else if (i % 11 === 4) {
-            tiles.push({
-              idx: i,
-              type: "tax",
-              name: "THUẾ ĐÔ THỊ (-$120)",
-              amount: 120,
-              color: "#f43f5e"
-            });
+            tiles.push({ idx: i, type: "tax", name: "THUẾ ĐÔ THỊ (-120$)", amount: 120, color: "#f43f5e" });
           } else {
             const city = CITIES[cityIdx % CITIES.length];
             cityIdx++;
@@ -2756,15 +2753,9 @@
 
       static getGridCoordForTile(idx, sideLen) {
         const max = sideLen - 1;
-        if (idx <= max) {
-          return { r: max, c: max - idx };
-        }
-        if (idx <= max * 2) {
-          return { r: max - (idx - max), c: 0 };
-        }
-        if (idx <= max * 3) {
-          return { r: 0, c: idx - max * 2 };
-        }
+        if (idx <= max) return { r: max, c: max - idx };
+        if (idx <= max * 2) return { r: max - (idx - max), c: 0 };
+        if (idx <= max * 3) return { r: 0, c: idx - max * 2 };
         return { r: idx - max * 3, c: max };
       }
 
@@ -2776,18 +2767,22 @@
         const sortedPlayers = Object.values(room.players || {}).sort((a, b) => a.joinedAt - b.joinedAt);
         const startMoney = isExpanded ? 2200 : 1800;
 
-        const players = sortedPlayers.map((p, i) => ({
-          seat: i,
-          deviceId: p.deviceId,
-          name: p.name,
-          colorHex: PLAYER_COLORS[i % PLAYER_COLORS.length].hex,
-          colorNum: PLAYER_COLORS[i % PLAYER_COLORS.length].num,
-          colorName: PLAYER_COLORS[i % PLAYER_COLORS.length].name,
-          money: startMoney,
-          pos: 0,
-          jailTurns: 0,
-          bankrupt: false
-        }));
+        const players = sortedPlayers.map((p, i) => {
+          const theme = PLAYER_COLORS[i % PLAYER_COLORS.length];
+          return {
+            seat: i,
+            deviceId: p.deviceId,
+            name: p.name,
+            colorHex: theme.hex,
+            colorNum: theme.num,
+            colorName: theme.name,
+            hatType: theme.hat,
+            money: startMoney,
+            pos: 0,
+            jailTurns: 0,
+            bankrupt: false
+          };
+        });
 
         return {
           mode: room.mode,
@@ -2797,50 +2792,72 @@
           ownership: {},
           turnSeat: 0,
           phase: "roll",
+          luckyDraw: null,
           lastDice: [1, 1],
           rollSeq: 0,
           turnDeadline: Date.now() + 30000,
-          log: `Trận đấu bắt đầu! Mỗi người nhận $${startMoney}. Lượt của ${players[0].name}.`,
+          log: "Trận đấu bắt đầu! Mỗi người nhận " + startMoney + "$. Lượt của " + players[0].name + ".",
           status: "active",
           winnerSeat: null
         };
       }
-
       mount() {
-        this.container.innerHTML = `
-          <div class="mono-players-bar" id="monoPlayersBar"></div>
-          <div class="mono-stage" id="monoThreeStage">
-            <div class="mono-overlay-top">
-              <div class="mono-pill" id="monoTurnPill">⏳ Đang tải...</div>
-              <div class="mono-pill" id="monoTimerPill" style="color: var(--warning);">⏱️ 30s</div>
-              <button id="monoCameraBtn" class="btn-secondary" style="pointer-events:auto; padding: 6px 12px; font-size: 0.85rem;">🎥 Đổi góc nhìn</button>
-            </div>
-
-            <div class="mono-overlay-bottom">
-              <div id="monoLogBanner" class="mono-pill" style="max-width: 92%; text-align: center; font-weight: 600;"></div>
-              <div id="monoActionPanel" class="mono-action-box hidden"></div>
-            </div>
-          </div>
-          <div class="row" style="margin-top: 12px; justify-content: space-between;">
-            <button id="monoBankruptBtn" class="btn-danger">🏳️ Tuyên bố phá sản</button>
-            <button id="monoBackLobbyBtn" class="btn-secondary hidden">⬅️ Quay lại Sảnh chính</button>
-          </div>
-        `;
+        this.container.innerHTML = [
+          '<div class="mono-players-bar" id="monoPlayersBar"></div>',
+          '<div class="mono-stage" id="monoThreeStage" style="touch-action: none; cursor: grab;">',
+          '  <div class="mono-overlay-top">',
+          '    <div class="mono-pill" id="monoTurnPill">⏳ Đang tải...</div>',
+          '    <div class="mono-pill" id="monoTimerPill" style="color: var(--warning);">⏱️ 30s</div>',
+          '    <div class="row" style="gap: 6px; pointer-events: auto;">',
+          '      <button id="monoZoomInBtn" class="btn-secondary" style="padding: 6px 11px; font-size: 0.9rem;" title="Phóng to">➕</button>',
+          '      <button id="monoZoomOutBtn" class="btn-secondary" style="padding: 6px 11px; font-size: 0.9rem;" title="Thu nhỏ">➖</button>',
+          '      <button id="monoCameraResetBtn" class="btn-secondary" style="padding: 6px 12px; font-size: 0.85rem;">🎥 Đặt lại góc nhìn</button>',
+          '    </div>',
+          '  </div>',
+          '  <div id="monoLuckyOverlay" class="hidden" style="position:absolute; inset:0; background:rgba(2,6,23,0.84); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:10; padding:16px; pointer-events:auto;"></div>',
+          '  <div id="monoPropertyModal" class="hidden" style="position:absolute; inset:0; background:rgba(2,6,23,0.82); display:flex; align-items:center; justify-content:center; z-index:9; padding:14px; pointer-events:auto;"></div>',
+          '  <div class="mono-overlay-bottom">',
+          '    <div id="monoLogBanner" class="mono-pill" style="max-width: 92%; text-align: center; font-weight: 600;"></div>',
+          '    <div id="monoActionPanel" class="mono-action-box hidden"></div>',
+          '  </div>',
+          '</div>',
+          '<div style="font-size: 0.82rem; color: var(--muted); margin-top: 6px; text-align: center;">',
+          '  💡 Mẹo: Lăn chuột (hoặc kéo 2 ngón tay trên điện thoại) để Phóng to / Thu nhỏ • Kéo chuột (hoặc 1 ngón tay) để xoay quanh bàn cờ.',
+          '</div>',
+          '<div class="row" style="margin-top: 10px; justify-content: space-between;">',
+          '  <button id="monoBankruptBtn" class="btn-danger">🏳️ Tuyên bố phá sản</button>',
+          '  <button id="monoBackLobbyBtn" class="btn-secondary hidden">⬅️ Quay lại Sảnh chính</button>',
+          '</div>'
+        ].join("\n");
 
         this.playersBarEl = this.container.querySelector("#monoPlayersBar");
         this.stageEl = this.container.querySelector("#monoThreeStage");
         this.turnPill = this.container.querySelector("#monoTurnPill");
         this.timerPill = this.container.querySelector("#monoTimerPill");
+        this.luckyOverlay = this.container.querySelector("#monoLuckyOverlay");
+        this.propertyModal = this.container.querySelector("#monoPropertyModal");
         this.logBanner = this.container.querySelector("#monoLogBanner");
         this.actionPanel = this.container.querySelector("#monoActionPanel");
         this.bankruptBtn = this.container.querySelector("#monoBankruptBtn");
         this.backLobbyBtn = this.container.querySelector("#monoBackLobbyBtn");
 
-        this.container.querySelector("#monoCameraBtn").addEventListener("click", () => {
+        this.container.querySelector("#monoZoomInBtn").addEventListener("click", () => {
           window.SoundFX.click();
-          this.camAngle = (this.camAngle + 1) % 3;
+          this.setZoom(this.camZoom - 0.18);
+        });
+        this.container.querySelector("#monoZoomOutBtn").addEventListener("click", () => {
+          window.SoundFX.click();
+          this.setZoom(this.camZoom + 0.18);
+        });
+        this.container.querySelector("#monoCameraResetBtn").addEventListener("click", () => {
+          window.SoundFX.click();
+          this.camZoom = 1.0;
+          this.camYaw = 0;
+          this.camPitch = 0.82;
           this.updateCameraPosition();
         });
+
+        this.setupCameraControls();
 
         this.bankruptBtn.addEventListener("click", () => this.handleDeclareBankrupt());
         this.backLobbyBtn.addEventListener("click", () => {
@@ -2872,10 +2889,193 @@
       }
 
       getMySeat() {
-        if (!this.state?.players) return -1;
+        if (!this.state || !this.state.players) return -1;
         return this.state.players.findIndex(p => p.deviceId === this.deviceId);
       }
 
+      setZoom(newZoom) {
+        this.camZoom = Math.min(2.2, Math.max(0.32, newZoom));
+        this.updateCameraPosition();
+      }
+
+      setupCameraControls() {
+        const el = this.stageEl;
+
+        el.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          const delta = e.deltaY > 0 ? 0.1 : -0.1;
+          this.setZoom(this.camZoom + delta);
+        }, { passive: false });
+
+        el.addEventListener("mousedown", (e) => {
+          if (e.target.closest("button") || e.target.closest(".lucky-card-item")) return;
+          this.isDragging = true;
+          this.lastPointerX = e.clientX;
+          this.lastPointerY = e.clientY;
+          el.style.cursor = "grabbing";
+        });
+
+        window.addEventListener("mousemove", (e) => {
+          if (!this.isDragging) return;
+          const dx = e.clientX - this.lastPointerX;
+          const dy = e.clientY - this.lastPointerY;
+          this.lastPointerX = e.clientX;
+          this.lastPointerY = e.clientY;
+
+          this.camYaw -= dx * 0.007;
+          this.camPitch = Math.min(1.42, Math.max(0.28, this.camPitch + dy * 0.006));
+          this.updateCameraPosition();
+        });
+
+        window.addEventListener("mouseup", () => {
+          this.isDragging = false;
+          if (this.stageEl) this.stageEl.style.cursor = "grab";
+        });
+
+        const getTouchDist = (t1, t2) => Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+
+        el.addEventListener("touchstart", (e) => {
+          if (e.target.closest("button") || e.target.closest(".lucky-card-item")) return;
+          if (e.touches.length === 2) {
+            this.isDragging = false;
+            this.pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+            this.pinchStartZoom = this.camZoom;
+          } else if (e.touches.length === 1) {
+            this.isDragging = true;
+            this.lastPointerX = e.touches[0].clientX;
+            this.lastPointerY = e.touches[0].clientY;
+          }
+        }, { passive: false });
+
+        el.addEventListener("touchmove", (e) => {
+          if (e.target.closest("button") || e.target.closest(".lucky-card-item")) return;
+          e.preventDefault();
+          if (e.touches.length === 2 && this.pinchStartDist > 0) {
+            const curDist = getTouchDist(e.touches[0], e.touches[1]);
+            const scale = this.pinchStartDist / Math.max(10, curDist);
+            this.setZoom(this.pinchStartZoom * scale);
+          } else if (e.touches.length === 1 && this.isDragging) {
+            const dx = e.touches[0].clientX - this.lastPointerX;
+            const dy = e.touches[0].clientY - this.lastPointerY;
+            this.lastPointerX = e.touches[0].clientX;
+            this.lastPointerY = e.touches[0].clientY;
+
+            this.camYaw -= dx * 0.008;
+            this.camPitch = Math.min(1.42, Math.max(0.28, this.camPitch + dy * 0.007));
+            this.updateCameraPosition();
+          }
+        }, { passive: false });
+
+        el.addEventListener("touchend", () => {
+          this.isDragging = false;
+          this.pinchStartDist = 0;
+        });
+      }
+
+      updateCameraPosition() {
+        if (!this.camera || !this.state) return;
+        const baseRadius = this.state.sideLen * 1.55;
+        const radius = baseRadius * this.camZoom;
+
+        const horiz = radius * Math.cos(this.camPitch);
+        const y = radius * Math.sin(this.camPitch);
+        const x = horiz * Math.sin(this.camYaw);
+        const z = horiz * Math.cos(this.camYaw);
+
+        this.camera.position.set(x, y, z);
+        this.camera.lookAt(0, 0, 0);
+      }
+
+      createPlayerCharacter3D(playerInfo) {
+        const group = new THREE.Group();
+        const mainColor = playerInfo.colorNum;
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: mainColor, roughness: 0.3, metalness: 0.15 });
+        const darkAccentMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.45 });
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+
+        const ped = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.28, 0.07, 20),
+          new THREE.MeshStandardMaterial({ color: mainColor, emissive: mainColor, emissiveIntensity: 0.35 })
+        );
+        ped.position.y = 0.035;
+        group.add(ped);
+
+        const legGeo = new THREE.CylinderGeometry(0.045, 0.05, 0.16, 10);
+        const leftLeg = new THREE.Mesh(legGeo, darkAccentMat);
+        leftLeg.position.set(-0.065, 0.14, 0);
+        const rightLeg = new THREE.Mesh(legGeo, darkAccentMat);
+        rightLeg.position.set(0.065, 0.14, 0);
+        group.add(leftLeg, rightLeg);
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.26, 16), bodyMat);
+        torso.position.y = 0.34;
+        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.14, 0.04, 16), darkAccentMat);
+        belt.position.y = 0.26;
+        group.add(torso, belt);
+
+        const armGeo = new THREE.CapsuleGeometry(0.035, 0.12, 6, 8);
+        const leftArm = new THREE.Mesh(armGeo, bodyMat);
+        leftArm.position.set(-0.16, 0.35, 0);
+        leftArm.rotation.z = 0.28;
+        const rightArm = new THREE.Mesh(armGeo, bodyMat);
+        rightArm.position.set(0.16, 0.35, 0);
+        rightArm.rotation.z = -0.28;
+        group.add(leftArm, rightArm);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 18), skinMat);
+        head.position.y = 0.58;
+        group.add(head);
+
+        const eyeGeo = new THREE.SphereGeometry(0.022, 8, 8);
+        const eyeL = new THREE.Mesh(eyeGeo, darkAccentMat);
+        eyeL.position.set(-0.045, 0.59, 0.115);
+        const eyeR = new THREE.Mesh(eyeGeo, darkAccentMat);
+        eyeR.position.set(0.045, 0.59, 0.115);
+        group.add(eyeL, eyeR);
+
+        const hatType = playerInfo.hatType || "cap";
+        if (hatType === "crown") {
+          const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.09, 8), bodyMat);
+          crown.position.y = 0.72;
+          group.add(crown);
+        } else if (hatType === "tophat") {
+          const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.025, 16), darkAccentMat);
+          brim.position.y = 0.69;
+          const top = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.13, 16), bodyMat);
+          top.position.y = 0.76;
+          group.add(brim, top);
+        } else if (hatType === "wizard") {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.24, 14), bodyMat);
+          cone.position.y = 0.79;
+          group.add(cone);
+        } else if (hatType === "ears") {
+          const earGeo = new THREE.CapsuleGeometry(0.028, 0.11, 4, 8);
+          const e1 = new THREE.Mesh(earGeo, bodyMat);
+          e1.position.set(-0.055, 0.75, 0);
+          const e2 = new THREE.Mesh(earGeo, bodyMat);
+          e2.position.set(0.055, 0.75, 0);
+          group.add(e1, e2);
+        } else if (hatType === "antenna") {
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 8), whiteMat);
+          rod.position.y = 0.75;
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 10), bodyMat);
+          ball.position.y = 0.83;
+          group.add(rod, ball);
+        } else {
+          const dome = new THREE.Mesh(
+            new THREE.SphereGeometry(0.132, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+            bodyMat
+          );
+          dome.position.y = 0.59;
+          const visor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.02, 0.1), whiteMat);
+          visor.position.set(0, 0.61, 0.12);
+          group.add(dome, visor);
+        }
+
+        return group;
+      }
       initThreeScene() {
         const width = this.stageEl.clientWidth || 800;
         const height = this.stageEl.clientHeight || 540;
@@ -2883,9 +3083,9 @@
 
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color(0x070d19);
-        this.scene.fog = new THREE.FogExp2(0x070d19, 0.011);
+        this.scene.fog = new THREE.FogExp2(0x070d19, 0.009);
 
-        this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 300);
+        this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 350);
         this.updateCameraPosition();
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -2894,7 +3094,7 @@
         this.renderer.shadowMap.enabled = true;
         this.stageEl.appendChild(this.renderer.domElement);
 
-        const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+        const ambient = new THREE.AmbientLight(0xffffff, 0.78);
         this.scene.add(ambient);
 
         const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
@@ -2952,33 +3152,16 @@
         });
 
         this.state.players.forEach((p, idx) => {
-          const group = new THREE.Group();
-          const base = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.22, 0.28, 0.16, 16),
-            new THREE.MeshStandardMaterial({ color: p.colorNum, roughness: 0.3, metalness: 0.2 })
-          );
-          base.position.y = 0.08;
-          const body = new THREE.Mesh(
-            new THREE.ConeGeometry(0.19, 0.42, 16),
-            new THREE.MeshStandardMaterial({ color: p.colorNum, roughness: 0.3 })
-          );
-          body.position.y = 0.32;
-          const head = new THREE.Mesh(
-            new THREE.SphereGeometry(0.13, 16, 16),
-            new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })
-          );
-          head.position.y = 0.56;
-
-          group.add(base, body, head);
+          const charGroup = this.createPlayerCharacter3D(p);
           const startTile = this.tileVisuals[0];
           const angle = (idx / Math.max(1, this.state.players.length)) * Math.PI * 2;
-          group.position.set(startTile.x + Math.cos(angle) * 0.22, 0.2, startTile.z + Math.sin(angle) * 0.22);
-          this.scene.add(group);
+          charGroup.position.set(startTile.x + Math.cos(angle) * 0.22, 0.2, startTile.z + Math.sin(angle) * 0.22);
+          this.scene.add(charGroup);
 
           this.tokenMeshes[p.seat] = {
-            mesh: group,
-            currentX: group.position.x,
-            currentZ: group.position.z
+            mesh: charGroup,
+            currentX: charGroup.position.x,
+            currentZ: charGroup.position.z
           };
         });
 
@@ -2990,19 +3173,6 @@
           this.renderer.render(this.scene, this.camera);
         };
         animate();
-      }
-
-      updateCameraPosition() {
-        if (!this.camera || !this.state) return;
-        const s = this.state.sideLen;
-        if (this.camAngle === 0) {
-          this.camera.position.set(0, s * 1.18, s * 1.05);
-        } else if (this.camAngle === 1) {
-          this.camera.position.set(0, s * 1.55, s * 0.22);
-        } else {
-          this.camera.position.set(s * 0.85, s * 1.05, s * 0.85);
-        }
-        this.camera.lookAt(0, 0, 0);
       }
 
       createTileCanvasTexture(tile) {
@@ -3036,7 +3206,7 @@
         if (tile.price) {
           ctx.fillStyle = "#0369a1";
           ctx.font = "bold 30px monospace";
-          ctx.fillText(`$${tile.price}`, 128, 215);
+          ctx.fillText(tile.price + "$", 128, 215);
         }
 
         const tex = new THREE.CanvasTexture(canvas);
@@ -3183,7 +3353,9 @@
       updateAnimations() {
         if (!this.state) return;
 
+        const now = performance.now();
         const totalPlayers = Math.max(1, this.state.players.length);
+
         this.state.players.forEach((p, idx) => {
           const entry = this.tokenMeshes[p.seat];
           if (!entry) return;
@@ -3194,14 +3366,24 @@
           const targetX = tileVis.x + Math.cos(angle) * 0.22;
           const targetZ = tileVis.z + Math.sin(angle) * 0.22;
 
-          entry.currentX += (targetX - entry.currentX) * 0.14;
-          entry.currentZ += (targetZ - entry.currentZ) * 0.14;
+          const dx = targetX - entry.currentX;
+          const dz = targetZ - entry.currentZ;
+          const dist = Math.hypot(dx, dz);
+
+          entry.currentX += dx * 0.14;
+          entry.currentZ += dz * 0.14;
           entry.mesh.position.x = entry.currentX;
           entry.mesh.position.z = entry.currentZ;
+
+          if (dist > 0.03) {
+            entry.mesh.position.y = 0.2 + Math.abs(Math.sin(now * 0.015)) * 0.18;
+            entry.mesh.rotation.y = Math.atan2(dx, dz);
+          } else {
+            entry.mesh.position.y = 0.2;
+          }
         });
 
         if (this.diceAnim && this.diceMeshes.length === 2) {
-          const now = performance.now();
           const t = Math.min(1, (now - this.diceAnim.startTime) / this.diceAnim.duration);
           const ease = 1 - Math.pow(1 - t, 3);
           const bounceY = 0.8 + Math.abs(Math.sin(t * Math.PI * 3)) * (1 - t) * 2.8;
@@ -3224,7 +3406,7 @@
       sync3DWorld() {
         if (!this.state || !this.scene) return;
 
-        const animKey = `${this.state.rollSeq}_${this.state.lastDice?.join("-")}`;
+        const animKey = this.state.rollSeq + "_" + (this.state.lastDice ? this.state.lastDice.join("-") : "");
         if (this.state.rollSeq > 0 && animKey !== this.lastRollAnimKey) {
           this.lastRollAnimKey = animKey;
           window.SoundFX.dice();
@@ -3291,11 +3473,10 @@
           }
         });
       }
-
       async tickTurnTimer() {
         if (!this.state || this.state.status !== "active") return;
         const rem = Math.max(0, Math.ceil((this.state.turnDeadline - Date.now()) / 1000));
-        this.timerPill.textContent = `⏱️ ${rem}s`;
+        this.timerPill.textContent = "⏱️ " + rem + "s";
         this.timerPill.style.color = rem <= 7 ? "var(--danger)" : "var(--warning)";
 
         if (rem <= 0) {
@@ -3304,8 +3485,9 @@
           await update(this.stateRef, {
             turnSeat: nextSeat,
             phase: "roll",
+            luckyDraw: null,
             turnDeadline: Date.now() + 30000,
-            log: `⏰ ${this.state.players[curSeat].name} hết 30s! Chuyển lượt sang ${this.state.players[nextSeat].name}.`
+            log: "⏰ " + this.state.players[curSeat].name + " hết 30s! Chuyển lượt sang " + this.state.players[nextSeat].name + "."
           });
         }
       }
@@ -3317,6 +3499,15 @@
           if (!playersArr[cand].bankrupt) return cand;
         }
         return fromSeat;
+      }
+
+      buildThreeRandomLuckyCards() {
+        const pool = [...LUCKY_CARDS];
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        return pool.slice(0, 3);
       }
 
       async handleRollDice() {
@@ -3333,7 +3524,7 @@
         const me = players[mySeat];
         const totalTiles = this.state.tiles.length;
 
-        let logMsg = `🎲 ${me.name} tung được ${d1} + ${d2} = ${totalSteps} điểm.`;
+        let logMsg = "🎲 " + me.name + " tung được " + d1 + " + " + d2 + " = " + totalSteps + " điểm.";
 
         if (me.jailTurns > 0) {
           if (d1 === d2) {
@@ -3348,8 +3539,9 @@
               rollSeq: (this.state.rollSeq || 0) + 1,
               turnSeat: nextSeat,
               phase: "roll",
+              luckyDraw: null,
               turnDeadline: Date.now() + 30000,
-              log: `${logMsg} Đang ở tù (còn ${me.jailTurns} lượt).`
+              log: logMsg + " Đang ở tù (còn " + me.jailTurns + " lượt)."
             });
             return;
           }
@@ -3360,16 +3552,25 @@
         if (newPos < oldPos) {
           me.money += 200;
           window.SoundFX.coin();
-          logMsg += " Đi qua Xuất Phát nhận +$200!";
+          logMsg += " Đi qua Xuất Phát nhận +200$!";
         }
         me.pos = newPos;
 
         const landedTile = this.state.tiles[newPos];
-        logMsg += ` Dừng tại [${landedTile.name}].`;
+        logMsg += " Dừng tại [" + landedTile.name + "].";
 
         let nextPhase = "action";
+        let luckyDrawData = null;
 
-        if (landedTile.type === "gotojail") {
+        if (landedTile.type === "chance") {
+          nextPhase = "lucky";
+          luckyDrawData = {
+            seat: mySeat,
+            cards: this.buildThreeRandomLuckyCards(),
+            pickedIndex: -1
+          };
+          logMsg += " Hãy chọn 1 trong 3 lá bài bốc thăm may mắn!";
+        } else if (landedTile.type === "gotojail") {
           const jailIdx = this.state.sideLen - 1;
           me.pos = jailIdx;
           me.jailTurns = 2;
@@ -3377,12 +3578,7 @@
           nextPhase = "end_only";
         } else if (landedTile.type === "tax") {
           me.money -= landedTile.amount;
-          logMsg += ` Đóng thuế -$${landedTile.amount}.`;
-          nextPhase = "end_only";
-        } else if (landedTile.type === "chance") {
-          const card = CHANCE_CARDS[Math.floor(Math.random() * CHANCE_CARDS.length)];
-          me.money += card.money;
-          logMsg += ` Thẻ Cơ Hội: ${card.text}`;
+          logMsg += " Đóng thuế -" + landedTile.amount + "$.";
           nextPhase = "end_only";
         } else if (landedTile.type === "city" || landedTile.type === "landmark") {
           const own = ownership[newPos];
@@ -3391,7 +3587,7 @@
             me.money -= rent;
             players[own.ownerSeat].money += rent;
             window.SoundFX.coin();
-            logMsg += ` Trả tiền thuê $${rent} cho ${players[own.ownerSeat].name}!`;
+            logMsg += " Trả tiền thuê " + rent + "$ cho " + players[own.ownerSeat].name + "!";
             nextPhase = "end_only";
           }
         } else {
@@ -3409,6 +3605,69 @@
           lastDice: [d1, d2],
           rollSeq: (this.state.rollSeq || 0) + 1,
           phase: nextPhase,
+          luckyDraw: luckyDrawData,
+          turnDeadline: Date.now() + 30000,
+          log: logMsg
+        });
+      }
+
+      async handlePickLuckyCard(cardIndex) {
+        const mySeat = this.getMySeat();
+        if (mySeat < 0 || this.state.turnSeat !== mySeat || this.state.phase !== "lucky") return;
+        const ld = this.state.luckyDraw;
+        if (!ld || ld.pickedIndex >= 0 || !ld.cards || !ld.cards[cardIndex]) return;
+
+        window.SoundFX.coin();
+        const chosenCard = ld.cards[cardIndex];
+        const players = JSON.parse(JSON.stringify(this.state.players));
+        const ownership = JSON.parse(JSON.stringify(this.state.ownership || {}));
+        const me = players[mySeat];
+
+        let logMsg = "🃏 " + me.name + " bốc được [" + chosenCard.title + "]: " + chosenCard.text;
+
+        if (chosenCard.type === "money") {
+          me.money += chosenCard.val;
+        } else if (chosenCard.type === "goto_go") {
+          me.pos = 0;
+          me.money += chosenCard.val;
+        } else if (chosenCard.type === "goto_jail") {
+          me.pos = this.state.sideLen - 1;
+          me.jailTurns = 2;
+        } else if (chosenCard.type === "collect_all") {
+          let totalCollected = 0;
+          players.forEach(p => {
+            if (p.seat !== mySeat && !p.bankrupt) {
+              const pay = Math.min(p.money, chosenCard.val);
+              p.money -= pay;
+              totalCollected += pay;
+            }
+          });
+          me.money += totalCollected;
+        } else if (chosenCard.type === "free_upgrade") {
+          const myCityKeys = Object.keys(ownership).filter(k => {
+            const t = this.state.tiles[Number(k)];
+            return t && t.type === "city" && ownership[k].ownerSeat === mySeat && (ownership[k].level || 0) < 4;
+          });
+          if (myCityKeys.length > 0) {
+            const pickKey = myCityKeys[Math.floor(Math.random() * myCityKeys.length)];
+            ownership[pickKey].level = (ownership[pickKey].level || 0) + 1;
+            logMsg += " (" + this.state.tiles[Number(pickKey)].name + " lên Cấp " + ownership[pickKey].level + "!)";
+          } else {
+            me.money += 150;
+            logMsg += " (Chưa có thành phố để nâng cấp, nhận thay thế +150$!)";
+          }
+        }
+
+        if (me.money < 0) {
+          await this.processBankruptcy(mySeat, players, ownership, logMsg);
+          return;
+        }
+
+        await update(this.stateRef, {
+          players,
+          ownership,
+          phase: "end_only",
+          "luckyDraw/pickedIndex": cardIndex,
           turnDeadline: Date.now() + 30000,
           log: logMsg
         });
@@ -3418,7 +3677,7 @@
         if (tile.type === "landmark") {
           const count = Object.entries(ownership).filter(([idx, o]) => {
             const t = this.state.tiles[Number(idx)];
-            return t?.type === "landmark" && o.ownerSeat === ownData.ownerSeat;
+            return t && t.type === "landmark" && o.ownerSeat === ownData.ownerSeat;
           }).length;
           return tile.baseRent * Math.pow(2, Math.max(0, count - 1));
         }
@@ -3427,7 +3686,13 @@
         return Math.round(tile.baseRent * (multipliers[level] || 1));
       }
 
-      async handleBuyOrUpgrade() {
+      checkFullLandmarkWin(seat, ownership) {
+        const landmarkTiles = this.state.tiles.filter(t => t.type === "landmark");
+        if (landmarkTiles.length === 0) return false;
+        return landmarkTiles.every(t => ownership[t.idx] && ownership[t.idx].ownerSeat === seat);
+      }
+
+      async handleBuyOrUpgrade(targetLevel = null) {
         const mySeat = this.getMySeat();
         if (mySeat < 0 || this.state.turnSeat !== mySeat || this.state.phase !== "action") return;
 
@@ -3442,12 +3707,32 @@
           if (me.money < tile.price) return;
           me.money -= tile.price;
           ownership[me.pos] = { ownerSeat: mySeat, level: 0 };
-          logMsg = `🚩 ${me.name} đã mua [${tile.name}] với giá $${tile.price}!`;
-        } else if (own.ownerSeat === mySeat && tile.type === "city" && (own.level || 0) < 4) {
-          if (me.money < tile.houseCost) return;
-          me.money -= tile.houseCost;
-          own.level = (own.level || 0) + 1;
-          logMsg = `🏢 ${me.name} nâng cấp [${tile.name}] lên Nhà Cấp ${own.level}!`;
+          logMsg = "🚩 " + me.name + " đã mua [" + tile.name + "] với giá " + tile.price + "$!";
+
+          if (tile.type === "landmark" && this.checkFullLandmarkWin(mySeat, ownership)) {
+            window.SoundFX.win();
+            await update(this.stateRef, {
+              players,
+              ownership,
+              status: "finished",
+              luckyDraw: null,
+              winnerSeat: mySeat,
+              log: logMsg + " 🏆 " + me.name + " ĐÃ SỞ HỮU TOÀN BỘ ĐỊA DANH VÀ GIÀNH CHIẾN THẮNG TUYỆT ĐỐI!"
+            });
+            return;
+          }
+        } else if (own.ownerSeat === mySeat && tile.type === "city") {
+          const curLv = own.level || 0;
+          const newLv = targetLevel !== null ? targetLevel : (curLv + 1);
+          if (newLv <= curLv || newLv > 4) return;
+          const totalCost = (newLv - curLv) * tile.houseCost;
+          if (me.money < totalCost) return;
+
+          me.money -= totalCost;
+          own.level = newLv;
+          logMsg = "🏢 " + me.name + " nâng cấp [" + tile.name + "] lên Nhà Cấp " + newLv + " (-" + totalCost + "$)!";
+        } else {
+          return;
         }
 
         window.SoundFX.coin();
@@ -3457,6 +3742,7 @@
           ownership,
           turnSeat: nextSeat,
           phase: "roll",
+          luckyDraw: null,
           turnDeadline: Date.now() + 30000,
           log: logMsg
         });
@@ -3471,8 +3757,9 @@
         await update(this.stateRef, {
           turnSeat: nextSeat,
           phase: "roll",
+          luckyDraw: null,
           turnDeadline: Date.now() + 30000,
-          log: `➡️ Chuyển lượt sang ${this.state.players[nextSeat].name}.`
+          log: "➡️ Chuyển lượt sang " + this.state.players[nextSeat].name + "."
         });
       }
 
@@ -3483,7 +3770,7 @@
 
         const players = JSON.parse(JSON.stringify(this.state.players));
         const ownership = JSON.parse(JSON.stringify(this.state.ownership || {}));
-        await this.processBankruptcy(mySeat, players, ownership, `🏳️ ${players[mySeat].name} tuyên bố phá sản!`);
+        await this.processBankruptcy(mySeat, players, ownership, "🏳️ " + players[mySeat].name + " tuyên bố phá sản!");
       }
 
       async processBankruptcy(seat, players, ownership, baseLog) {
@@ -3503,8 +3790,9 @@
             players,
             ownership,
             status: "finished",
+            luckyDraw: null,
             winnerSeat: winner ? winner.seat : 0,
-            log: `${baseLog} 🏆 ${winner?.name} trở thành Tỷ Phú chiến thắng chung cuộc!`
+            log: baseLog + " 🏆 " + (winner ? winner.name : "") + " trở thành Tỷ Phú chiến thắng chung cuộc!"
           });
           return;
         }
@@ -3515,9 +3803,231 @@
           ownership,
           turnSeat: nextSeat,
           phase: "roll",
+          luckyDraw: null,
           turnDeadline: Date.now() + 30000,
-          log: `${baseLog} Toàn bộ tài sản bị thu hồi.`
+          log: baseLog + " Toàn bộ tài sản bị thu hồi."
         });
+      }
+
+      renderLuckyDrawOverlay(isMyTurn) {
+        const ld = this.state.luckyDraw;
+        if (!ld || this.state.status !== "active") {
+          this.luckyOverlay.classList.add("hidden");
+          this.luckyOverlay.innerHTML = "";
+          return;
+        }
+
+        this.luckyOverlay.classList.remove("hidden");
+        const pickerName = this.state.players[ld.seat]?.name || "Người chơi";
+        const picked = ld.pickedIndex >= 0;
+
+        this.luckyOverlay.innerHTML = "";
+        const titleEl = document.createElement("div");
+        titleEl.style.cssText = "font-size:1.15rem; font-weight:800; color:#facc15; margin-bottom:14px; text-align:center;";
+        titleEl.textContent = picked
+          ? "🎉 KẾT QUẢ BỐC THĂM MAY MẮN"
+          : (isMyTurn ? "🎴 BẠN VÀO Ô MAY MẮN! Chọn 1 trong 3 lá bài:" : "🎴 " + pickerName + " đang bốc thăm may mắn...");
+        this.luckyOverlay.appendChild(titleEl);
+
+        const cardsRow = document.createElement("div");
+        cardsRow.className = "row";
+        cardsRow.style.justifyContent = "center";
+
+        (ld.cards || []).forEach((card, idx) => {
+          const isChosen = ld.pickedIndex === idx;
+          const cardEl = document.createElement("div");
+          cardEl.className = "lucky-card-item";
+          cardEl.style.cssText = [
+            "width: 145px;",
+            "min-height: 185px;",
+            "border-radius: 14px;",
+            "padding: 14px;",
+            "display: flex;",
+            "flex-direction: column;",
+            "align-items: center;",
+            "justify-content: center;",
+            "text-align: center;",
+            "transition: transform 0.2s;",
+            "user-select: none;",
+            isChosen
+              ? "background: linear-gradient(145deg, #fef08a, #f59e0b); color: #0f172a; border: 3px solid #ffffff; transform: scale(1.06);"
+              : "background: linear-gradient(145deg, #6d28d9, #312e81); color: #f8fafc; border: 2px solid #a855f7;"
+          ].join(" ");
+
+          if (isChosen || picked) {
+            cardEl.style.opacity = isChosen ? "1" : "0.55";
+            cardEl.innerHTML = '<div style="font-size:2rem; margin-bottom:6px;">' + card.icon + '</div>' +
+              '<div style="font-weight:800; font-size:0.88rem; margin-bottom:4px;">' + card.title + '</div>' +
+              '<div style="font-size:0.78rem; line-height:1.35;">' + card.text + '</div>';
+          } else {
+            cardEl.style.cursor = isMyTurn ? "pointer" : "default";
+            cardEl.innerHTML = '<div style="font-size:2.4rem; margin-bottom:8px;">❓</div>' +
+              '<div style="font-weight:700; font-size:0.9rem;">LÁ BÀI #' + (idx + 1) + '</div>' +
+              '<div style="font-size:0.75rem; color:#e9d5ff; margin-top:4px;">' + (isMyTurn ? "Bấm để mở" : "Đang úp") + '</div>';
+            if (isMyTurn) {
+              cardEl.addEventListener("click", () => this.handlePickLuckyCard(idx));
+            }
+          }
+          cardsRow.appendChild(cardEl);
+        });
+
+        this.luckyOverlay.appendChild(cardsRow);
+      }
+
+      renderPropertyCardModal(curPlayer, mySeat) {
+        const tile = this.state.tiles[curPlayer.pos];
+        const own = (this.state.ownership || {})[curPlayer.pos];
+        const canShow = this.state.status === "active" &&
+          this.state.phase === "action" &&
+          (tile.type === "city" || tile.type === "landmark") &&
+          (!own || (own.ownerSeat === mySeat && tile.type === "city"));
+
+        if (!canShow) {
+          this.propertyModal.classList.add("hidden");
+          this.propertyModal.innerHTML = "";
+          return;
+        }
+
+        this.propertyModal.classList.remove("hidden");
+        const isLandmark = tile.type === "landmark";
+        const curLv = own ? (own.level || 0) : 0;
+        const totalLandmarks = this.state.tiles.filter(t => t.type === "landmark").length;
+        const ownedLandmarksCount = this.state.tiles.filter(
+          t => t.type === "landmark" && (this.state.ownership || {})[t.idx]?.ownerSeat === mySeat
+        ).length;
+
+        const cardBox = document.createElement("div");
+        cardBox.style.cssText = [
+          "background: #1e293b;",
+          "border: 2px solid " + (tile.color || "#38bdf8") + ";",
+          "border-radius: 16px;",
+          "padding: 16px;",
+          "width: 100%;",
+          "max-width: 390px;",
+          "box-shadow: 0 20px 45px rgba(0,0,0,0.75);",
+          "color: #f8fafc;",
+          "text-align: center;"
+        ].join(" ");
+
+        const previewTile = document.createElement("div");
+        previewTile.style.cssText = [
+          "width: 132px;",
+          "height: 132px;",
+          "margin: 0 auto 12px auto;",
+          "background: #f8fafc;",
+          "color: #0f172a;",
+          "border-radius: 12px;",
+          "border: 3px solid #0f172a;",
+          "overflow: hidden;",
+          "display: flex;",
+          "flex-direction: column;",
+          "justify-content: space-between;",
+          "box-shadow: 0 8px 18px rgba(0,0,0,0.45);"
+        ].join(" ");
+
+        const headerBar = document.createElement("div");
+        headerBar.style.cssText = "height: 30px; background: " + (tile.color || "#64748b") + "; display:flex; align-items:center; justify-content:center; font-size:0.72rem; font-weight:800; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,0.6);";
+        headerBar.textContent = isLandmark ? "🏛️ ĐỊA DANH" : "🏙️ THÀNH PHỐ";
+
+        const midIcon = document.createElement("div");
+        midIcon.style.cssText = "padding: 4px 6px; font-weight: 800; font-size: 0.92rem; line-height: 1.2;";
+        midIcon.innerHTML = '<div style="font-size:1.35rem; margin-bottom:2px;">' + (isLandmark ? "🗿" : "🏢") + '</div>' + tile.name;
+
+        const priceBar = document.createElement("div");
+        priceBar.style.cssText = "padding-bottom: 6px; font-family: monospace; font-weight: 800; font-size: 0.95rem; color: #0369a1;";
+        priceBar.textContent = "Giá: " + tile.price + "$";
+
+        previewTile.append(headerBar, midIcon, priceBar);
+        cardBox.appendChild(previewTile);
+
+        const infoDiv = document.createElement("div");
+        infoDiv.style.cssText = "font-size: 0.85rem; color: #cbd5e1; margin-bottom: 12px; line-height: 1.45;";
+
+        if (!own) {
+          if (isLandmark) {
+            infoDiv.innerHTML =
+              "<div>Tiền thuê cơ bản: <strong>" + tile.baseRent + "$</strong> (nhân đôi theo số địa danh sở hữu)</div>" +
+              "<div style='color:#facc15; margin-top:4px;'>⭐ Địa danh đã có: <strong>" + ownedLandmarksCount + "/" + totalLandmarks + "</strong> (Sở hữu đủ = THẮNG NGAY!)</div>" +
+              "<div style='color:#94a3b8; font-size:0.78rem; margin-top:2px;'>* Ô Địa danh không có nâng cấp nhà.</div>";
+          } else {
+            infoDiv.innerHTML =
+              "<div>Tiền thuê đất trống: <strong>" + tile.baseRent + "$</strong> • Phí xây mỗi tầng: <strong>" + tile.houseCost + "$</strong></div>" +
+              "<div style='color:#94a3b8; font-size:0.8rem;'>Số dư của bạn: <strong style='color:#4ade80;'>" + curPlayer.money + "$</strong></div>";
+          }
+          cardBox.appendChild(infoDiv);
+
+          const btnRow = document.createElement("div");
+          btnRow.className = "row";
+          btnRow.style.justifyContent = "center";
+
+          const buyBtn = document.createElement("button");
+          buyBtn.className = "btn-success";
+          buyBtn.disabled = curPlayer.money < tile.price;
+          buyBtn.textContent = curPlayer.money >= tile.price
+            ? ("🚩 Mua ngay (" + tile.price + "$)")
+            : ("Không đủ tiền (" + tile.price + "$)");
+          buyBtn.addEventListener("click", () => this.handleBuyOrUpgrade());
+
+          const skipBtn = document.createElement("button");
+          skipBtn.className = "btn-secondary";
+          skipBtn.textContent = "Bỏ qua";
+          skipBtn.addEventListener("click", () => this.handleEndTurn());
+
+          btnRow.append(buyBtn, skipBtn);
+          cardBox.appendChild(btnRow);
+        } else {
+          infoDiv.innerHTML =
+            "<div>Cấp độ hiện tại: <strong style='color:#facc15;'>Nhà Cấp " + curLv + " / 4</strong></div>" +
+            "<div style='color:#94a3b8; font-size:0.8rem;'>Chọn cấp độ muốn nâng (Số dư: <strong style='color:#4ade80;'>" + curPlayer.money + "$</strong>):</div>";
+          cardBox.appendChild(infoDiv);
+
+          const lvGrid = document.createElement("div");
+          lvGrid.style.cssText = "display:grid; grid-template-columns: repeat(2, 1fr); gap:8px; margin-bottom:12px;";
+
+          const multipliers = [1, 2.2, 4.5, 8, 13];
+          for (let lv = 1; lv <= 4; lv++) {
+            const isOwnedLv = lv <= curLv;
+            const cost = isOwnedLv ? 0 : (lv - curLv) * tile.houseCost;
+            const rentAtLv = Math.round(tile.baseRent * multipliers[lv]);
+            const canAfford = !isOwnedLv && curPlayer.money >= cost;
+
+            const lvBtn = document.createElement("button");
+            lvBtn.style.cssText = [
+              "padding: 8px 6px;",
+              "border-radius: 10px;",
+              "font-size: 0.8rem;",
+              "display: flex;",
+              "flex-direction: column;",
+              "align-items: center;",
+              "gap: 2px;",
+              isOwnedLv
+                ? "background: #334155; color: #94a3b8; border: 1px solid #475569;"
+                : canAfford
+                  ? "background: #0f172a; color: #f8fafc; border: 2px solid #22c55e;"
+                  : "background: #0f172a; color: #64748b; border: 1px solid #334155;"
+            ].join(" ");
+            lvBtn.disabled = isOwnedLv || !canAfford;
+
+            lvBtn.innerHTML =
+              "<strong>" + (isOwnedLv ? ("✅ Đã đạt LV " + lv) : ("🏢 Nâng lên LV " + lv)) + "</strong>" +
+              "<span>" + (isOwnedLv ? ("Thuê: " + rentAtLv + "$") : ("Giá: " + cost + "$ • Thuê: " + rentAtLv + "$")) + "</span>";
+
+            if (canAfford) {
+              lvBtn.addEventListener("click", () => this.handleBuyOrUpgrade(lv));
+            }
+            lvGrid.appendChild(lvBtn);
+          }
+          cardBox.appendChild(lvGrid);
+
+          const skipBtn = document.createElement("button");
+          skipBtn.className = "btn-secondary";
+          skipBtn.textContent = "⏭️ Không nâng cấp (Kết thúc lượt)";
+          skipBtn.addEventListener("click", () => this.handleEndTurn());
+          cardBox.appendChild(skipBtn);
+        }
+
+        this.propertyModal.innerHTML = "";
+        this.propertyModal.appendChild(cardBox);
       }
 
       renderHUD() {
@@ -3526,25 +4036,23 @@
 
         this.playersBarEl.innerHTML = this.state.players.map(p => {
           const isTurn = this.state.status === "active" && this.state.turnSeat === p.seat && !p.bankrupt;
-          return `
-            <div class="mono-p-card ${isTurn ? "active" : ""} ${p.bankrupt ? "bankrupt" : ""}" style="border-left: 6px solid ${p.colorHex};">
-              <div style="font-weight: 700; color: ${p.colorHex};">
-                ● ${p.name}${p.seat === mySeat ? " (Bạn)" : ""}
-              </div>
-              <div style="font-family: monospace; font-size: 1.05rem; color: #f8fafc;">
-                ${p.bankrupt ? "PHÁ SẢN" : `💵 $${p.money.toLocaleString()}`}
-              </div>
-            </div>
-          `;
+          const cardCls = "mono-p-card" + (isTurn ? " active" : "") + (p.bankrupt ? " bankrupt" : "");
+          const moneyStr = p.bankrupt ? "PHÁ SẢN" : ("💵 " + p.money.toLocaleString() + "$");
+          return '<div class="' + cardCls + '" style="border-left: 6px solid ' + p.colorHex + ';">' +
+            '<div style="font-weight: 700; color: ' + p.colorHex + ';">● ' + p.name + (p.seat === mySeat ? " (Bạn)" : "") + '</div>' +
+            '<div style="font-family: monospace; font-size: 1.05rem; color: #f8fafc;">' + moneyStr + '</div>' +
+            '</div>';
         }).join("");
 
         this.logBanner.textContent = this.state.log || "";
 
         if (this.state.status === "finished") {
           const winP = this.state.players[this.state.winnerSeat];
-          this.turnPill.textContent = `🏆 Chiến thắng: ${winP?.name || ""}`;
+          this.turnPill.textContent = "🏆 Chiến thắng: " + (winP ? winP.name : "");
           this.turnPill.style.color = "var(--success)";
           this.timerPill.textContent = "KẾT THÚC";
+          this.luckyOverlay.classList.add("hidden");
+          this.propertyModal.classList.add("hidden");
           this.actionPanel.classList.add("hidden");
           this.bankruptBtn.disabled = true;
           this.backLobbyBtn.classList.remove("hidden");
@@ -3558,63 +4066,49 @@
         }
 
         const curPlayer = this.state.players[this.state.turnSeat];
-        const isMyTurn = mySeat === this.state.turnSeat && !curPlayer?.bankrupt;
-        this.bankruptBtn.disabled = mySeat < 0 || this.state.players[mySeat]?.bankrupt;
+        const isMyTurn = mySeat === this.state.turnSeat && curPlayer && !curPlayer.bankrupt;
+        this.bankruptBtn.disabled = mySeat < 0 || (this.state.players[mySeat] && this.state.players[mySeat].bankrupt);
         this.backLobbyBtn.classList.add("hidden");
 
         this.turnPill.textContent = isMyTurn
-          ? `👉 Lượt của BẠN (${curPlayer.colorName})`
-          : `⏳ Lượt của ${curPlayer?.name} (${curPlayer?.colorName})`;
+          ? ("👉 Lượt của BẠN (" + curPlayer.colorName + ")")
+          : ("⏳ Lượt của " + (curPlayer ? curPlayer.name : "") + " (" + (curPlayer ? curPlayer.colorName : "") + ")");
         this.turnPill.style.color = isMyTurn ? "var(--success)" : "var(--warning)";
 
-        if (!isMyTurn) {
+        this.renderLuckyDrawOverlay(isMyTurn);
+
+        if (!isMyTurn || this.state.phase === "lucky") {
+          this.propertyModal.classList.add("hidden");
           this.actionPanel.classList.add("hidden");
           return;
         }
 
-        this.actionPanel.classList.remove("hidden");
         if (this.state.phase === "roll") {
-          this.actionPanel.innerHTML = `
-            <button id="btnRoll3DDice" class="btn-warning" style="font-size: 1.05rem; padding: 12px 24px;">
-              🎲 Ném xúc xắc
-            </button>
-          `;
+          this.propertyModal.classList.add("hidden");
+          this.actionPanel.classList.remove("hidden");
+          this.actionPanel.innerHTML = '<button id="btnRoll3DDice" class="btn-warning" style="font-size: 1.05rem; padding: 12px 24px;">🎲 Ném xúc xắc</button>';
           this.actionPanel.querySelector("#btnRoll3DDice").addEventListener("click", () => this.handleRollDice());
           return;
         }
 
-        const tile = this.state.tiles[curPlayer.pos];
-        const own = (this.state.ownership || {})[curPlayer.pos];
-        let actionButtonsHtml = "";
+        this.renderPropertyCardModal(curPlayer, mySeat);
 
-        if ((tile.type === "city" || tile.type === "landmark") && !own && curPlayer.money >= tile.price) {
-          actionButtonsHtml += `
-            <button id="btnBuyProp" class="btn-success">
-              🚩 Mua ${tile.name} ($${tile.price})
-            </button>
-          `;
-        } else if (tile.type === "city" && own && own.ownerSeat === mySeat && (own.level || 0) < 4 && curPlayer.money >= tile.houseCost) {
-          actionButtonsHtml += `
-            <button id="btnUpgradeProp" class="btn-success">
-              🏢 Xây Nhà Cấp ${(own.level || 0) + 1} ($${tile.houseCost})
-            </button>
-          `;
+        if (this.propertyModal.classList.contains("hidden")) {
+          this.actionPanel.classList.remove("hidden");
+          this.actionPanel.innerHTML = "";
+          const endBtn = document.createElement("button");
+          endBtn.className = "btn-secondary";
+          endBtn.textContent = "⏭️ Kết thúc lượt";
+          endBtn.addEventListener("click", () => this.handleEndTurn());
+          this.actionPanel.appendChild(endBtn);
+        } else {
+          this.actionPanel.classList.add("hidden");
         }
-
-        actionButtonsHtml += `<button id="btnEndMonoTurn" class="btn-secondary">⏭️ Kết thúc lượt</button>`;
-        this.actionPanel.innerHTML = actionButtonsHtml;
-
-        const buyBtn = this.actionPanel.querySelector("#btnBuyProp");
-        if (buyBtn) buyBtn.addEventListener("click", () => this.handleBuyOrUpgrade());
-
-        const upgBtn = this.actionPanel.querySelector("#btnUpgradeProp");
-        if (upgBtn) upgBtn.addEventListener("click", () => this.handleBuyOrUpgrade());
-
-        this.actionPanel.querySelector("#btnEndMonoTurn").addEventListener("click", () => this.handleEndTurn());
       }
     }
 
     window.GameModules["monopoly"] = Monopoly3DGame;
+
     // =========================================================================
     // GAME 5: DÒ MÌN SINH TỒN (4 NGƯỜI CHƠI - MAP 30x30 - 90 BOM - 3 TIM)
     // =========================================================================
